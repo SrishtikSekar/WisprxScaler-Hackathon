@@ -1,0 +1,129 @@
+[
+  {
+    "category": "drainage",
+    "common": {
+      "description": "Wastewater is overflowing beside the bus stop.",
+      "state": "Tamil Nadu",
+      "district": "Example District",
+      "local_body": "Example Municipality",
+      "locality": "Sample Nagar",
+      "street_or_landmark": "Sample Street bus stop",
+      "ward": null,
+      "pincode": null,
+      "duration": "two days",
+      "immediate_danger": false,
+      "affected_people": null
+    },
+    "details": {
+      "issue_type": "overflow",
+      "sewage_entering_homes": false,
+      "recurrence": "After heavy rain"
+    }
+  },
+  {
+    "category": "water",
+    "common": {
+      "description": "The public tap beside the market has no supply.",
+      "state": "Tamil Nadu",
+      "district": "Example District",
+      "local_body": "Example Municipality",
+      "locality": "Sample Nagar",
+      "street_or_landmark": "Sample Street bus stop",
+      "ward": null,
+      "pincode": null,
+      "duration": "two days",
+      "immediate_danger": false,
+      "affected_people": null
+    },
+    "details": {
+      "issue_type": "no_supply",
+      "supply_type": "public_tap",
+      "visible_discoloration": null,
+      "consumer_reference": null
+    }
+  },
+  {
+    "category": "waste",
+    "common": {
+      "description": "Mixed waste is overflowing from the community bin.",
+      "state": "Tamil Nadu",
+      "district": "Example District",
+      "local_body": "Example Municipality",
+      "locality": "Sample Nagar",
+      "street_or_landmark": "Sample Street bus stop",
+      "ward": null,
+      "pincode": null,
+      "duration": "two days",
+      "immediate_danger": false,
+      "affected_people": null
+    },
+    "details": {
+      "issue_type": "overflowing_bin",
+      "waste_type": "mixed",
+      "last_collection": "Three days ago"
+    }
+  },
+  {
+    "category": "roads",
+    "common": {
+      "description": "A pothole on Sample Road obstructs traffic near the school.",
+      "state": "Tamil Nadu",
+      "district": "Example District",
+      "local_body": "Example Municipality",
+      "locality": "Sample Nagar",
+      "street_or_landmark": "Sample Street bus stop",
+      "ward": null,
+      "pincode": null,
+      "duration": "two days",
+      "immediate_danger": false,
+      "affected_people": null
+    },
+    "details": {
+      "issue_type": "pothole",
+      "road_name": "Sample Road",
+      "traffic_obstruction": true,
+      "approximate_size": "About one metre across"
+    }
+  },
+  {
+    "category": "streetlight",
+    "common": {
+      "description": "Two streetlights outside the sample library are not working.",
+      "state": "Tamil Nadu",
+      "district": "Example District",
+      "local_body": "Example Municipality",
+      "locality": "Sample Nagar",
+      "street_or_landmark": "Sample Street bus stop",
+      "ward": null,
+      "pincode": null,
+      "duration": "two days",
+      "immediate_danger": false,
+      "affected_people": null
+    },
+    "details": {
+      "issue_type": "not_working",
+      "lights_affected": 2,
+      "pole_reference": "Demo pole SL-04"
+    }
+  },
+  {
+    "category": "other",
+    "common": {
+      "description": "The responsible civic authority for an abandoned public sign is unclear.",
+      "state": "Tamil Nadu",
+      "district": "Example District",
+      "local_body": "Example Municipality",
+      "locality": "Sample Nagar",
+      "street_or_landmark": "Sample Street bus stop",
+      "ward": null,
+      "pincode": null,
+      "duration": "two days",
+      "immediate_danger": false,
+      "affected_people": null
+    },
+    "details": {
+      "issue_type": "Unclear responsibility for public sign",
+      "requested_help": "Please review which demo civic cell should handle this"
+    }
+  }
+]
