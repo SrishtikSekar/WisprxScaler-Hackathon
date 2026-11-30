@@ -8,7 +8,9 @@ source_dir="$cache_dir/whisper.cpp-$revision"
 build_dir="$cache_dir/cpu-$revision"
 server="$build_dir/bin/whisper-server"
 models_dir="$cache_dir/models"
-asr_model=ggml-large-v3-turbo-q5_0.bin
+asr_model=ggml-large-v3-code-switch-q5_0-mixed.bin
+asr_revision=91c21d9b6acd82dd80d56a067d5829bfef73e9de
+asr_sha256=6806e7a9ee63aaa1930dd329812863335fe623295572d68888cbc5b9574e24c5
 vad_model=ggml-silero-v6.2.0.bin
 
 download() {
@@ -68,8 +70,8 @@ mkdir -p -- "$models_dir"
         build_server
     fi
     if [[ "${1:-serve}" == serve ]]; then
-        fetch_model "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$asr_model?download=true" \
-            "$models_dir/$asr_model" 394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2
+        fetch_model "https://huggingface.co/GL3MON/whisper-large-v3-code-switch-lora/resolve/$asr_revision/ggml/$asr_model?download=true" \
+            "$models_dir/$asr_model" "$asr_sha256"
         fetch_model "https://huggingface.co/ggml-org/whisper-vad/resolve/main/$vad_model" \
             "$models_dir/$vad_model" 2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987
     fi

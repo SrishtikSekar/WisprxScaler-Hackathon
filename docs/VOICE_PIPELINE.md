@@ -6,7 +6,7 @@ A voice turn sends one finished recording to the API. Silero VAD filters silence
 
 Run these commands from the repo root on Linux. For the first launch, have network access, a C/C++ compiler, Make, `uv`, `curl`, `tar`, `flock`, `sha256sum`, and `ffmpeg` available. The STT launcher also needs CMake or `python3 -m pip` to install it locally. The launchers download the models and cache them in `build/stt/` and `build/tts/`. Keep both speech servers on loopback.
 
-In terminal 1, start CPU speech recognition:
+In terminal 1, start CPU speech recognition. The first launch downloads the 1.08 GB mixed-calibrated Large V3 Q5_0 model from Hugging Face and verifies its checksum. Later launches use the local copy. [GL3MON Whisper model](https://huggingface.co/GL3MON/whisper-large-v3-code-switch-lora)
 
 ```bash
 ./scripts/stt.sh
