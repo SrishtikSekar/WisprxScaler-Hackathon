@@ -15,6 +15,8 @@ class Settings:
     groq_model: str = "openai/gpt-oss-20b"
     operator_key: str = ""
     cors_origins: tuple[str, ...] = ()
+    whisper_url: str = ""
+    pocket_tts_url: str = ""
 
     @classmethod
     def from_env(cls):
@@ -28,6 +30,8 @@ class Settings:
             groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
             operator_key=os.getenv("OPERATOR_API_KEY", ""),
             cors_origins=tuple(x.strip() for x in os.getenv("CORS_ORIGINS", "").split(",") if x.strip()),
+            whisper_url=os.getenv("WHISPER_URL", "").strip().rstrip("/"),
+            pocket_tts_url=os.getenv("POCKET_TTS_URL", "").strip().rstrip("/"),
         )
         if settings.provider not in {"mock", "gemini"}:
             raise ValueError("AI_PROVIDER must be mock or gemini")

@@ -1,17 +1,20 @@
 import secrets
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+import httpx
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
 
-from app.agents import ProviderError, make_provider
+from app.agents import make_provider
 from app.config import Settings
-from app.conversation import process_turn, public_view
+from app.conversation import apply_turn, load_turn, public_view
 from app.models import EditRequest, RevisionRequest, Route, StartRequest, StatusRequest, SubmitRequest, TurnRequest
 from app.storage import Store
 from app.templates import catalog, missing_fields, normalize
+from app.voice import Voice
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -26,8 +29,22 @@ def create_app(settings: Settings | None = None, provider=None) -> FastAPI:
     settings = settings or Settings.from_env()
     store = Store(settings.database_path)
     provider = provider or make_provider(settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        async with AsyncExitStack() as stack:
+            whisper = await stack.enter_async_context(httpx.AsyncClient(
+                base_url=settings.whisper_url, trust_env=False, timeout=httpx.Timeout(30, connect=2),
+            )) if settings.whisper_url else None
+            tts = await stack.enter_async_context(httpx.AsyncClient(
+                base_url=settings.pocket_tts_url, trust_env=False, timeout=httpx.Timeout(15, connect=2),
+            )) if settings.pocket_tts_url else None
+            app.state.voice = Voice(store, provider, settings.provider, whisper, tts)
+            yield
+
     app = FastAPI(title="Voice Civic Grievance Backend", version="0.1.0",
-                  description="Hypothetical templates and simulated registration. No government submission.")
+                  description="Hypothetical templates and simulated registration. No government submission.",
+                  lifespan=lifespan)
     app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins),
                        allow_methods=["GET", "POST", "PUT"],
                        allow_headers=["Authorization", "Content-Type", "X-Operator-Key"])
@@ -57,16 +74,20 @@ def create_app(settings: Settings | None = None, provider=None) -> FastAPI:
         503: {"description": "Gemini temporarily unavailable; saved draft unchanged"},
     })
     async def turn(session_id: str, request: TurnRequest, token: Annotated[str, Depends(access_token)]):
-        session = store.get(session_id, token)
-        store.check_editable(session, request.expected_revision)
-        if len(session.turns) >= 40:
-            raise HTTPException(422, "Conversation limit reached; use form editing or start a new session")
-        try:
-            session = await process_turn(session, request.text, provider)
-        except ProviderError as error:
-            raise HTTPException(error.status_code, error.detail()) from None
-        store.save(session, request.expected_revision)
+        session = load_turn(store, session_id, token, request.expected_revision)
+        session = await apply_turn(store, session, request, provider)
         return public_view(session, settings.provider)
+
+    @app.post("/v1/sessions/{session_id}/audio-turns", openapi_extra={
+        "requestBody": {"required": True, "content": {
+            "audio/wav": {"schema": {"type": "string", "format": "binary"}},
+        }},
+    })
+    async def audio_turn(session_id: str, request: Request, token: Annotated[str, Depends(access_token)],
+                         expected_revision: Annotated[int, Query(ge=0)]):
+        voice: Voice = app.state.voice
+        return await voice.turn(session_id, token, expected_revision, request.stream(),
+                                request.headers.get("content-type", ""))
 
     @app.put("/v1/sessions/{session_id}/draft")
     def edit(session_id: str, request: EditRequest, token: Annotated[str, Depends(access_token)]):

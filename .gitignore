@@ -1,4 +1,7 @@
 .venv/
+/build/whisper-cpu/
+/build/stt/
+/build/tts/
 __pycache__/
 .pytest_cache/
 .env

@@ -1,4 +1,8 @@
-from app.models import Draft, Session, TurnRecord
+from fastapi import HTTPException
+
+from app.agents import ProviderError
+from app.models import Draft, Session, TurnRecord, TurnRequest
+from app.storage import Store
 from app.templates import DEPARTMENTS, missing_fields, normalize
 
 # Fixed text keeps model-generated claims out of filing confirmations.
@@ -82,6 +86,23 @@ def public_view(session: Session, provider: str) -> dict:
         confirmation_summary={"draft": session.draft.model_dump(),
                               "department": DEPARTMENTS.get(session.draft.category), "simulated": True},
     )
+
+
+def load_turn(store: Store, session_id: str, token: str, expected_revision: int) -> Session:
+    session = store.get(session_id, token)
+    store.check_editable(session, expected_revision)
+    if len(session.turns) >= 40:
+        raise HTTPException(422, "Conversation limit reached; use form editing or start a new session")
+    return session
+
+
+async def apply_turn(store: Store, session: Session, request: TurnRequest, provider) -> Session:
+    try:
+        session = await process_turn(session, request.text, provider)
+    except ProviderError as error:
+        raise HTTPException(error.status_code, error.detail()) from None
+    store.save(session, request.expected_revision)
+    return session
 
 
 async def process_turn(session: Session, text: str, provider) -> Session:

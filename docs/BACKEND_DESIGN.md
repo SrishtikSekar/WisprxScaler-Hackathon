@@ -22,7 +22,7 @@ The implemented unit starts at a finalized text transcript. That transcript can 
 | Resolution | Authorized operator transitions with version checks and evidence notes |
 | Model-free demonstration | Limited deterministic routing plus manual validated form completion |
 
-There is no frontend, audio upload, microphone controller, noise suppression, ASR fine-tuning, TTS engine, OTP service, notification service, or live government adapter in this implementation. The wider proposal's synthetic speech research remains outside this backend task.
+The backend accepts finalized voice turns when local speech recognition is enabled and can synthesize the agent's next question. The voice client owns microphone capture and end-of-turn detection.
 
 “Resolve the fields” means gather and validate the information needed for filing. “Resolve the grievance” means record an authorized operator's report of remedial work. An LLM has no permission to claim that a drain was repaired or to close a complaint on its own.
 
@@ -413,9 +413,34 @@ The Google structured output and generation references describe the schema and H
 
 ## 12 Voice teammate integration
 
-Send finalized utterances, not every changing interim ASR hypothesis. Sequentially await each response and retain the returned revision. Every turn has a 2000-character text limit, and sessions allow at most forty accepted conversational turns. Long-lived follow-up context is limited to twelve earlier turns, while the structured draft retains accepted facts.
+Use the [voice-to-voice quickstart](VOICE_PIPELINE.md) to start all three services, submit a sample recording, and play the spoken reply.
 
-The backend does not receive ASR confidence, acoustic timestamps, alternate transcripts or audio. Low-confidence speech handling must occur in the voice layer before sending the transcript. A fluent but incorrect transcript cannot be detected reliably by this backend. Preserve native scripts and English words; avoid translating proper names before extraction.
+Send each finalized utterance, await the response, and retain the returned revision. Every turn has a 2000-character text limit, and sessions allow at most forty accepted conversational turns. Long-lived follow-up context is limited to twelve earlier turns, while the structured draft retains accepted facts.
+
+### Local CPU speech recognition
+
+From this repository, launch whisper-server:
+
+```bash
+scripts/stt.sh
+```
+
+On first run, the launcher downloads a pinned whisper.cpp revision from GitHub and the quantized multilingual `ggml-large-v3-turbo-q5_0.bin` and Silero VAD models from Hugging Face. It verifies both model checksums, builds a CPU-native release, and caches the downloads and build under this repo's ignored `build/stt/` directory. Later launches reuse that cache.
+
+First run needs network access, about 1 GB of free disk space, and a Linux build environment with a C/C++ compiler, Make, curl, tar, flock, and sha256sum. The launcher uses CMake on `PATH`, or `WHISPER_CMAKE` if set. If neither is available, it uses Python's pip to install CMake into the same cache. Use `scripts/stt.sh build` to explicitly rebuild the server. Set `WHISPER_THREADS` or `WHISPER_PORT` in the shell to override the defaults of 12 threads and port 8081.
+
+Set `WHISPER_URL=http://127.0.0.1:8081` in the API environment and start it with `uvicorn app.main:create_app --factory`. Keep whisper-server on loopback. It retains both models between turns after the first inference. Native Silero VAD filters each utterance before multilingual transcription. The session language supplies the primary-language hint and avoids a separate language-detection pass. Short utterances use a smaller encoder context. Inference uses one greedy candidate and disables temperature retries. Whisper uses segment timestamps internally to stop decoding short clips and returns plain text. Tune the thread count to the physical cores available on the deployment host.
+
+Create a session as usual, then send up to 30 seconds of mono, 16 kHz, 16-bit PCM WAV as the request body:
+
+```bash
+curl --fail-with-body \
+  -H "Authorization: Bearer $ACCESS_TOKEN" -H "Content-Type: audio/wav" \
+  --data-binary @turn.wav \
+  "http://localhost:8000/v1/sessions/$SESSION_ID/audio-turns?expected_revision=0"
+```
+
+On success the response includes the normal turn fields and `transcript`. For silence, the API returns HTTP 422 with `detail.code` set to `no_speech` and leaves the revision unchanged. Stale revisions return HTTP 409. When inference is busy, HTTP 503 carries a `Retry-After` header. The API keeps raw audio in memory for inference and stores the resulting text with the conversation. Clients that already produce transcripts can use `/turns` directly.
 
 After a turn, read `next_question` in the selected language. Use `missing_fields` to render corresponding form controls and the template schema to provide valid choices. Preserve booleans as true/false values, not translated strings. The common location fields are plain strings, so the backend cannot verify whether a district belongs to the named state.
 
@@ -423,9 +448,15 @@ For readiness, render the canonical `confirmation_summary`, including all option
 
 Store the access token outside URLs and avoid logging it. For a browser client, a backend-for-frontend with a secure cookie is preferable to long-lived browser storage in a real deployment. The prototype itself returns bearer tokens and does not implement cookie sessions or verified citizen accounts.
 
+### Local multilingual speech synthesis
+
+Run `scripts/tts.sh` in a separate terminal. It needs `uv`, `curl`, `flock`, and `ffmpeg` for the default voice sample. The first launch installs Pocket TTS with CPU-only PyTorch and downloads the pinned [Multilingual Pocket TTS checkpoint](https://huggingface.co/Thanushttk/pocket-tts-multilingual) and its voice sample under `build/tts/`. The server keeps the model and voice in memory and listens on loopback port 8082. Set `POCKET_TTS_THREADS` to override the two-thread default, `POCKET_TTS_PORT` to change the port, or `POCKET_TTS_VOICE` to use an absolute path to your own voice WAV.
+
+Set `POCKET_TTS_URL=http://127.0.0.1:8082` in the API's `.env`. Each successful audio turn then includes a `speech` object. When `speech.status` is `ready`, base64-decode `speech.data_base64` to play a complete 24 kHz WAV. The audio reads the safety message when present, followed by the next question. If synthesis is busy or unavailable, the saved turn still returns the next question as text and `speech.status` indicates why audio is absent.
+
 ## 13 Local verification and demonstration
 
-Install the pinned dependency set, run the tests, and start the service as described in the root README. The executable `examples/demo.py` uses a fictional drainage form to exercise ready-state validation, explicit confirmation, idempotent registration and tracking against the running server. Each of the six templates has a complete example in `examples/sample_grievances.json`.
+Install the pinned API dependencies and start the service using the [voice-to-voice quickstart](VOICE_PIPELINE.md#1-start-the-local-services). The executable `examples/demo.py` uses a fictional drainage form to exercise ready-state validation, explicit confirmation, idempotent registration and tracking against the running server. Each of the six templates has a complete example in `examples/sample_grievances.json`.
 
 Automated tests cover all six filing templates; required-field behavior; false versus unknown answers; invalid category details, PIN formats, blank values and counts; owner isolation; consent rejection; stale confirmation; duplicate submission; cancellation; persistence across app instances; concurrent registration; compare-and-swap conflicts; evidence filtering and corrections; mixed-script preservation; resolution authorization and transitions; mocked Gemini schema/header behavior; and blocked or malformed model responses.
 
